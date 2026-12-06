@@ -1,13 +1,13 @@
 ---
 name: solenrich
-description: SolEnrich onchain intelligence API for Solana agents, pay-per-call over x402 (USDC on Solana or Base) with no API key. Use for wallet risk scoring, token due diligence and rug flags, smart-money and whale tracking, memecoin trenches entry and exit verdicts (runner-scan, trenches-check, exit-signal), cross-venue perps funding and venue comparison (Jupiter, Adrena, Flash, Hyperliquid, dYdX), StonkFun reward-coin gems and payout status, and plain-English questions routed to the right enricher. Returns JSON or an LLM-ready briefing.
+description: SolEnrich onchain intelligence API for Solana agents, pay-per-call over x402 (USDC on Solana or Base) with no API key. Use for pre-trade token due diligence and rug flags, wallet risk scoring, memecoin trenches entry and exit verdicts (runner-scan, trenches-check, exit-signal, audace-intent-check), cross-venue perps funding and venue comparison (Jupiter, Adrena, Flash, Phoenix, Hyperliquid, dYdX), smart-money and whale tracking, StonkFun reward coins, and plain-English questions routed to the right enricher. Returns JSON or an LLM-ready briefing, over HTTP or Paid MCP.
 ---
 
 # SolEnrich — Solana Onchain Intelligence for Agents
 
 SolEnrich turns raw Solana data into verdicts an agent can act on: SAFE / CAUTION / RISKY for a token,
 EXIT / DERISK / HOLD for a position you hold, GEM / WATCH / NOISE for a StonkFun coin, best venue for a
-perp at your size. 45 paid endpoints plus one free, $0.001 to $0.25 per call, settled over x402. No
+perp at your size. 52 paid endpoints plus one free, $0.001 to $0.25 per call, settled over x402. No
 account, no API key: the agent pays USDC per request from its own wallet.
 
 Base URL: `https://api.solenrich.com`
@@ -37,9 +37,13 @@ so a briefing costs the same as JSON and never hallucinates.
      `examples/x402/pay-per-request.ts`. Base USDC works the same way with the EVM scheme.
    - Agent has a terminal → `pay curl` from the Solana Foundation `pay` CLI handles the 402 challenge
      and returns the body. Install: `npm i -g @solana/pay`.
+   - Agent uses MCP → `https://api.solenrich.com/mcp` accepts x402 payments directly (unpaid tool calls
+     return HTTP 402 + `Payment-Required`, so `@x402/fetch` clients auto-pay; MCP-native clients can pass
+     `params._meta["x402/payment"]` and `params._meta["solenrich/format"]`). For Claude Desktop, Claude Code,
+     or Cursor, run the local stdio server (`bun run mcp`) with `SOLANA_PRIVATE_KEY` (or `EVM_PRIVATE_KEY`)
+     and `SOLENRICH_MAX_USD_PER_HOUR` spend caps.
    - No wallet at all → `POST /demo/enrich` is free (10 calls per hour, one token or wallet) and
-     `stonk-pairs` is free. The MCP endpoint `https://api.solenrich.com/mcp` lists tools but returns
-     payment instructions instead of data.
+     `stonk-pairs` is free.
 3. **Call the endpoint.** Every paid route is `POST /entrypoints/{key}/invoke` with a JSON body. A flat
    body works (`{ "mint": "...", "format": "llm" }`) and so does an `input` envelope
    (`{ "input": { ... } }`). `format` is `json` (default), `llm` (briefing), or `both`.
@@ -51,7 +55,7 @@ so a briefing costs the same as JSON and never hallucinates.
 | Quick token price, liquidity, slippage, risk flags | `enrich-token-light` | $0.002 |
 | Token holders, concentration (HHI), volatility | `enrich-token-full` | $0.004 |
 | Is this wallet risky, is it a bot, what does it hold | `enrich-wallet-light` | $0.002 |
-| Wallet DeFi positions, connected wallets, tx history | `enrich-wallet-full` | $0.005 |
+| Wallet DeFi protocol activity, connected wallets, tx history | `enrich-wallet-full` | $0.005 |
 | Does this wallet trade well (PnL, win rate, Sharpe) | `copy-trade-signals` | $0.01 |
 | Who are the whales and are they buying or selling | `whale-watch` | $0.008 |
 | What are proven winners buying on spot | `smart-money-flow` | $0.10 |
@@ -59,21 +63,25 @@ so a briefing costs the same as JSON and never hallucinates.
 | Which fresh tokens are accelerating right now | `runner-scan` | $0.04 |
 | Should I enter THIS token (velocity + smart money + attention) | `trenches-check` | $0.03 |
 | Should I exit the token I hold | `exit-signal` | $0.04 |
+| Should my AudaceFi league agent send this swap intent | `audace-intent-check` | $0.05 |
 | Best venue for a SOL / BTC / ETH perp at my size | `perps-venue-comparison` | $0.02 |
-| Funding and OI across Jupiter, Adrena, Flash, Hyperliquid, dYdX | `perps-cross-venue-funding` | $0.015 |
+| Funding and OI across Jupiter, Adrena, Flash, Phoenix, Hyperliquid, dYdX | `perps-cross-venue-funding` | $0.015 |
+| Is the xStock vs Phoenix perp basis trade worth it at my size (NVDA, SPY, QQQ, …) | `xstock-basis` | $0.015 |
 | Where is Hyperliquid smart money positioned | `hyperliquid-smart-money` | $0.05 |
 | Which StonkFun coins look early, real, and paying | `stonk-gems` | $0.03 |
 | Is this StonkFun coin paying holders, what does the tax cost | `stonk-reward-risk` | $0.005 |
+| What do these StonkFun coins yield (up to 25 in one call) | `stonk-yield-batch` | $0.05 |
+| Did my StonkFun coins pay today, did any go stale (watchlist, poll hourly) | `stonk-alerts` | $0.02 |
 | What does a StonkFun trade cost at my size, and does the coin pay it back | `stonk-quote` | $0.005 |
 | What to launch on StonkFun and against which quote | `stonk-launch-intel` | $0.02 |
 | A plain-English question, unsure which endpoint | `query` | $0.003 |
 
-   Full table with inputs and the remaining 25 endpoints: `resources/endpoints.md`.
+   Full table with inputs and the remaining endpoints: `resources/endpoints.md`.
 
 5. **Chain the trade lifecycle in this order.** Find → vet → size → hold → exit:
    `runner-scan` or `smart-money-trenches` → `trenches-check` on one mint → `due-diligence` →
-   `enrich-token-light` for slippage at size → `exit-signal` while holding. Every response carries a
-   `next_steps` array naming the next call. See `examples/trade-lifecycle.md`.
+   `enrich-token-light` for slippage at size → `exit-signal` while holding. See `examples/trade-lifecycle.md`
+   (StonkFun responses also carry a `next_steps` array).
 6. **Read the transfer tax.** Token-2022 mints (all StonkFun reward coins) carry a `transfer_tax` block
    on token, runner, trenches-check, and exit-signal responses. `round_trip_pct` is the buy plus sell
    cost before slippage; `exit-signal.position.net_pnl_after_exit_tax_pct` is the number to act on.
@@ -124,6 +132,15 @@ Call `stonk-gems` with `{ "limit": 10, "format": "llm" }`. Show the GEM rows wit
 warnings, and say that the list refreshes every ten minutes. Follow with `trenches-check` on any GEM the
 user wants to size.
 
+### Watch StonkFun holdings
+
+User: "Tell me if any of my StonkFun coins stop paying."
+
+Call `stonk-alerts` with `{ "mints": ["<mint>", "..."], "since": "<last check, ISO>" }` (up to 25 mints).
+Report `payout_stale` and `stopped_trading` first, then `rewards_since`. Keep `checked_at` from the
+response and pass it as `since` on the next check. For yields across the same coins in one call, use
+`stonk-yield-batch` with `{ "mints": [...] }`.
+
 ### Plain-English fallback
 
 User: "Should I buy JUP?"
@@ -169,7 +186,7 @@ for fees on Solana, or USDC on Base.
 **Solution**: Retry after 60 seconds.
 
 ### `holders_source: unavailable` or a leg marked FAILED in `caveats`
-**Cause**: An upstream source (RPC, DexScreener, Birdeye) timed out. Verdicts degrade instead of failing.
+**Cause**: An upstream source (RPC, DexScreener, Jupiter) timed out. Verdicts degrade instead of failing.
 **Solution**: Report the caveat with the verdict. Retry later if the missing leg matters.
 
 ## References
@@ -178,7 +195,7 @@ for fees on Solana, or USDC on Base.
 - OpenAPI: https://api.solenrich.com/openapi.json
 - LLM summary of every endpoint: https://api.solenrich.com/llms.txt
 - x402 discovery: https://api.solenrich.com/.well-known/x402
-- MCP (tool listing): https://api.solenrich.com/mcp
+- MCP (Streamable HTTP, x402/MPP payable): https://api.solenrich.com/mcp
 - Landing and pricing: https://solenrich.com
 - x402 protocol: https://www.x402.org/
 - Solana Foundation `pay` CLI: https://github.com/solana-foundation/pay

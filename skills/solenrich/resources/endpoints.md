@@ -14,8 +14,8 @@ Test fixtures used throughout SolEnrich's own tests:
 | Key | Price | Required input | Returns |
 |---|---|---|---|
 | `enrich-wallet-light` | $0.002 | `address` | SOL balance, holdings, NFT breakdown, labels incl. bot/automation flags, 7-factor risk score |
-| `enrich-wallet-full` | $0.005 | `address` | + DeFi positions, connected wallets, enhanced tx history |
-| `enrich-token-light` | $0.002 | `mint` | Price (median of 3 sources), mcap, volume, liquidity, slippage at $100/$1K/$10K/$100K, risk flags, `transfer_tax` |
+| `enrich-wallet-full` | $0.005 | `address` | + DeFi protocol activity (recent volume per protocol, not position values), connected wallets, enhanced tx history |
+| `enrich-token-light` | $0.002 | `mint` | Price (first of DexScreener / Jupiter / Birdeye, named in `price_source`), mcap, volume, liquidity, slippage at $100/$1K/$10K/$100K, risk flags, `transfer_tax` |
 | `enrich-token-full` | $0.004 | `mint` | + top 20 holders, HHI concentration, volatility |
 | `parse-transaction` | $0.001 | `signature` | Type, protocol, transfer breakdown, account roles |
 
@@ -26,6 +26,7 @@ Test fixtures used throughout SolEnrich's own tests:
 | `due-diligence` | $0.02 | `mint` | Token + whales + holder concentration in one SAFE / CAUTION / RISKY verdict with risk factors |
 | `whale-watch` | $0.008 | `mint` | Top holders with accumulation / distribution flow and supply share |
 | `wallet-graph` | $0.01 | `address` (`depth` 1 or 2) | Connected wallets and suspicious clusters |
+| `wallet-link-check` | $0.03 | `wallet_a`, `wallet_b` (`context`) | Same owner? LIKELY_SAME_OWNER / UNCERTAIN / SUSPICIOUS with confidence and evidence (payout-wallet rotation vs hijack) |
 | `copy-trade-signals` | $0.01 | `address` | PnL, win rate, Sharpe, Sortino, max drawdown, profit factor |
 | `batch-enrich` | $0.015 | `addresses[]` (1–25), `type` | Parallel wallet or token enrichment |
 | `compare-tokens` | $0.006 | `mints[]` (2–3) | Side-by-side with rankings and summary picks |
@@ -70,6 +71,7 @@ Test fixtures used throughout SolEnrich's own tests:
 | `trenches-scan` | $0.08 | none | Velocity × smart money × attention, ranked, HIGH_CONFLUENCE / MODERATE / SINGLE_SIGNAL |
 | `trenches-check` | $0.03 | `mint` | The three legs pointed at one token, with verdict, reasoning, `transfer_tax` |
 | `exit-signal` | $0.04 | `mint` (`entry_price_usd`) | EXIT / DERISK / HOLD, 0–1 exit score, whale flow, `position.net_pnl_after_exit_tax_pct` |
+| `audace-intent-check` | $0.05 | `category`, `tokenInMint`, `tokenOutMint`, `amountIn` (`seasonEndsAt`, `network`) | AudaceFi league: PROCEED / REDUCE / HOLD for a swap intent, `suggested_fraction`, reason codes, season-end snapshot clock |
 
 ## Perps
 
@@ -77,21 +79,26 @@ Test fixtures used throughout SolEnrich's own tests:
 |---|---|---|---|
 | `perps-market-structure` | $0.012 | none | Jupiter Perps OI, utilization, borrow APR, skew, health per market |
 | `perps-trader-profile` | $0.01 | `address` | Open positions across Jupiter Perps and Adrena, leverage, PnL, classification |
-| `perps-cross-venue-funding` | $0.015 | `market` (SOL/BTC/ETH/BONK) | Funding and OI across Jupiter, Adrena, Flash, Hyperliquid, dYdX; best entry per side; arbitrage |
+| `perps-cross-venue-funding` | $0.015 | `market` (SOL/BTC/ETH/BONK) | Funding and OI across Jupiter, Adrena, Flash, Phoenix, Hyperliquid, dYdX; best entry per side; arbitrage |
 | `perps-venue-comparison` | $0.02 | `market`, `side`, `size_usd` | Slippage, fees, OI headroom, total entry cost per venue, recommendation |
 | `perps-basis-signal` | $0.015 | `asset` (`min_yield_apr_pct`) | Net-of-borrow basis yield per venue, best trade |
+| `xstock-basis` | $0.015 | `symbol` (`size_usd`) | xStock vs Phoenix stock perp: funding APR, round-trip cost at size, breakeven days, TRADE / MARGINAL / NO_TRADE / TOO_THIN |
 
 ## StonkFun reward coins (Token-2022 transfer-tax coins paired to xStocks, pre-stocks, ZEC)
 
 | Key | Price | Required input | Returns |
 |---|---|---|---|
 | `stonk-pairs` | free | none (`category`, `launchable_only`) | Quote assets a launch can pair against, `is_agent_launchable` flag |
-| `stonk-gems` | $0.03 | none (`quote_mint`, `category`, `max_age_days`, `min_holders`, `max_market_cap_usd`, `limit`) | Every reward coin scored 0–100: GEM / WATCH / NOISE / DEAD with reasons, warnings, round-trip tax |
+| `stonk-gems` | $0.03 | none (`quote_mint`, `category`, `max_age_days`, `min_holders`, `max_market_cap_usd`, `limit`) | Every live reward coin scored 0–100: GEM / WATCH / NOISE / DEAD with reasons, warnings, round-trip tax. A liveness shortlist, not a price forecast |
 | `stonk-reward-risk` | $0.005 | `mint` | `payout_status` PAYING / STALE / NEVER / NOT_REWARD, `trading_cost`, on-chain fee config, health score |
 | `stonk-yield` | $0.005 | `mint` | Trailing 7d / 30d / lifetime holder yield, quote exposure |
+| `stonk-yield-batch` | $0.05 | none (`mints` up to 25, or the screener filters; `limit` ≤ 25) | `stonk-yield` for up to 25 coins in one call, from the index in milliseconds; `not_found` for mints outside it |
+| `stonk-alerts` | $0.02 | `mints` (1–25), `since` (`min_holders_change_pct` 10, `stale_after_hours` 24) | Since your last check: `payout_landed`, `payout_stale`, `stopped_trading`, `holders_change`, `rewards_since`, plus payout status per coin; pass `checked_at` back as `since` |
 | `stonk-screener` | $0.01 | none (`quote_mint`, `category`, `paying_only`, `live_only`, `sort`, `limit`, …) | Every reward coin with payout status, live flag, tax cost; sort by volume, last payout, holders, change, yield |
 | `stonk-launch-intel` | $0.02 | none (`category`, `min_coins`, `sort`, `limit`) | Per quote asset: launches, traded and paying shares, survival past day 3, tax mix, crowding, demand score, recommendations |
 | `stonk-quote` | $0.005 | `mint` (`size_usd` 100, `hold_days` 7) | Cost and payback of one trade at one size: entry/exit cost (tax + price impact), round-trip % and breakeven move, pro-rata payout share with dust warning, expected payout over the hold, PAYS / MARGINAL / COSTS / NOT_PAYING with breakeven hold days. No swap |
+| `stonk-market-pulse` | $0.005 | none | Market regime: RISK_ON / NEUTRAL / RISK_OFF from breadth and the median 24h move, volume-weighted move, launches, holder revenue trend, strongest and weakest quote shelves. Check before entering |
+| `stonk-creator` | $0.01 | `creator` or `mint` | Creator track record: ESTABLISHED / MIXED / SERIAL_LAUNCHER / NEW, launches per day, share of coins past day 3 still trading. Filter fresh coins by who launched them |
 | `stonk-launch-preflight` | $0.25 | `unsigned_transaction`, `quote_mint`, `mode` | Diffs a self-built LaunchLab launch against StonkFun's published shape; mismatches with fixes |
 
 ## Collectibles
